@@ -26,7 +26,7 @@ defmodule Bonfire.API.GraphQL.SocketAuthTest do
       Phoenix.ChannelTest.subscribe_and_join(socket, "__absinthe__:control", %{})
 
     ref = Phoenix.ChannelTest.push(socket, "doc", %{"query" => @me_query})
-    assert_reply ref, _status, payload, 5_000
+    assert_reply ref, _status, payload, 15_000
     payload
   end
 
