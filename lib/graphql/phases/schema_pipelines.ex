@@ -1,8 +1,4 @@
 defmodule Bonfire.API.GraphQL.SchemaPipelines do
-  alias Absinthe.Phase
-  alias Absinthe.Pipeline
-  alias Absinthe.Blueprint
-
   # Add this module to the pipeline of phases
   # to run on the schema
   def pipeline(pipeline) do

@@ -5,20 +5,29 @@ defmodule Bonfire.API.MastoCompatible.InstanceController do
 
   alias Bonfire.API.MastoCompatible.InstanceAdapter
 
-  def show(conn, _) do
-    data =
-      Bonfire.Common.URIs.base_uri(conn)
-      |> InstanceAdapter.show()
+  # the adapter is in `bonfire_federate_activitypub`, which may be absent or disabled: then there is no such page
+  defp with_instance_adapter(conn, fun) do
+    if adapter = Bonfire.Common.Extend.maybe_module(InstanceAdapter) do
+      json(conn, fun.(adapter))
+    else
+      conn
+      |> put_status(:not_found)
+      |> json(%{error: "Record not found"})
+    end
+  end
 
-    json(conn, data)
+  def show(conn, _) do
+    with_instance_adapter(conn, fn adapter ->
+      Bonfire.Common.URIs.base_uri(conn)
+      |> adapter.show()
+    end)
   end
 
   def show_v2(conn, _) do
-    data =
+    with_instance_adapter(conn, fn adapter ->
       Bonfire.Common.URIs.base_uri(conn)
-      |> InstanceAdapter.show_v2()
-
-    json(conn, data)
+      |> adapter.show_v2()
+    end)
   end
 
   @doc """
@@ -26,7 +35,7 @@ defmodule Bonfire.API.MastoCompatible.InstanceController do
   GET /api/v1/custom_emojis
   """
   def custom_emojis(conn, _params) do
-    json(conn, InstanceAdapter.custom_emojis())
+    with_instance_adapter(conn, & &1.custom_emojis())
   end
 
   @doc """
@@ -63,5 +72,6 @@ defmodule Bonfire.API.MastoCompatible.InstanceController do
   def translation_languages(conn, _params), do: json(conn, %{})
 
   @doc "GET /api/v1/instance/extended_description: the code of conduct, which Mastodon apps show under \"About this server\" (masto-instance-about decision 4)."
-  def extended_description(conn, _params), do: json(conn, InstanceAdapter.extended_description())
+  def extended_description(conn, _params),
+    do: with_instance_adapter(conn, & &1.extended_description())
 end

@@ -5,7 +5,6 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     """
 
     use Bonfire.Common.Utils
-    import Untangle
 
     alias Bonfire.API.MastoCompat.Helpers
 

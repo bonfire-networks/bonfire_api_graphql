@@ -51,7 +51,7 @@ defmodule Bonfire.API.GraphQL.Auth do
   """
   def login(
         _,
-        %{email_or_username: email_or_username, password: password} = attrs,
+        %{email_or_username: _email_or_username, password: _password} = attrs,
         _
       ) do
     if module_enabled?(Accounts) do
@@ -76,7 +76,7 @@ defmodule Bonfire.API.GraphQL.Auth do
     end
   end
 
-  def select_user(_, %{username: username} = attrs, info) do
+  def select_user(_, %{username: username}, info) do
     account = GraphQL.current_account(info)
 
     if account do
@@ -222,7 +222,7 @@ defmodule Bonfire.API.GraphQL.Auth do
     }
   end
 
-  defp build_context_from_token(conn, val) do
+  defp build_context_from_token(_conn, val) do
     with [scheme, token] <- String.split(val, " ", parts: 2),
          "bearer" <- String.downcase(scheme, :ascii),
          {:ok, ids} <- token_verify(token),

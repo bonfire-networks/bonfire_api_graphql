@@ -1,6 +1,5 @@
 defmodule Bonfire.API.GraphQL.Pagination do
   import Bonfire.Common.Config, only: [repo: 0]
-  import Untangle
   require Logger
 
   def pagination_args_filter(args) do
@@ -26,7 +25,7 @@ defmodule Bonfire.API.GraphQL.Pagination do
               cursor_for_record_fun: cursor_for_record_fun
             } = page_info
         },
-        args,
+        _args,
         opts
       ) do
     {:ok,

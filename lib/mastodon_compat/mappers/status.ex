@@ -369,7 +369,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
     defp extract_mentions(nil, _context, _opts), do: []
 
-    defp extract_mentions(object_id, context, opts) do
+    defp extract_mentions(_object_id, context, opts) do
       current_user = Keyword.get(opts, :current_user)
 
       case context[:mentions] do

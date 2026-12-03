@@ -1,6 +1,5 @@
 defmodule Bonfire.API.GraphQL.CommonSchema do
   use Absinthe.Schema.Notation
-  import Absinthe.Resolution.Helpers
   alias Bonfire.API.GraphQL.CommonResolver
 
   object :login_response do

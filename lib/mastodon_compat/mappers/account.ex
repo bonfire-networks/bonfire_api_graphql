@@ -157,7 +157,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     defp get_field(_, _), do: nil
 
     defp extract_nested(nil, _key), do: %{}
-    defp extract_nested(%{} = map, key) when map_size(map) == 0, do: %{}
+    defp extract_nested(%{} = map, _key) when map_size(map) == 0, do: %{}
 
     defp extract_nested(parent, key) when is_atom(key) and is_map(parent) do
       case Map.get(parent, key) do

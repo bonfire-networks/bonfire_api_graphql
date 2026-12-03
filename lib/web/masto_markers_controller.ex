@@ -29,7 +29,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         nil ->
           RestAdapter.error_fn({:error, :unauthorized}, conn)
 
-        current_user ->
+        _current_user ->
           markers = maybe_module(Markers)
           timelines = if markers, do: markers.valid_timelines(), else: []
 

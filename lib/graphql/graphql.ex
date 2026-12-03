@@ -65,7 +65,7 @@ defmodule Bonfire.API.GraphQL do
       when is_binary(current_account_id),
       do: :ok
 
-  def is_authenticated(%{context: %{current_user: %{id: id} = current_user}})
+  def is_authenticated(%{context: %{current_user: %{id: id}}})
       when is_binary(id),
       do: :ok
 

@@ -204,7 +204,7 @@ defmodule Bonfire.API.GraphQL.QueryHelper do
     maybe_debug_api(q, Map.get(obj, :data), true)
   end
 
-  def maybe_debug_api(q, obj, debug, msg) do
+  def maybe_debug_api(q, obj, debug, _msg) do
     # || Bonfire.Common.Config.get([:logging, :tests_output_graphql]) do
     if debug do
       info(q, "GraphQL query")
