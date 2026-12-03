@@ -36,9 +36,12 @@ defmodule Bonfire.API.GraphQL.CommonResolver do
     {:ok, nil}
   end
 
-  def fetch_context_edge(_, ids) do
+  def fetch_context_edge(info, ids) do
     # {:ok, ptrs} = Needles.many(id: List.flatten(ids))
-    Fields.new(Needles.list!(ids), &Map.get(&1, :id))
+    Fields.new(
+      Needles.list!(ids, current_user: GraphQL.current_user(info)),
+      &Map.get(&1, :id)
+    )
   end
 
   def context_edges(%{context_ids: ids}, %{} = page_opts, info) do
@@ -51,8 +54,12 @@ defmodule Bonfire.API.GraphQL.CommonResolver do
     })
   end
 
-  def fetch_context_edges(_page_opts, _info, pointers) do
-    {:ok, Needles.list!(pointers)}
+  def fetch_context_edges(_page_opts, info, pointers) do
+    # `shared_user` tells an organisation from a person; `prune: true` batches it per schema and skips the schemas without it
+    {:ok,
+     pointers
+     |> Needles.list!(current_user: GraphQL.current_user(info))
+     |> Bonfire.Common.Config.repo().maybe_preload(:shared_user, prune: true)}
   end
 
   # def loaded_context(%Community{}=community), do: repo().preload(community, :character)
@@ -128,20 +135,16 @@ defmodule Bonfire.API.GraphQL.CommonResolver do
     end
   end
 
-  # FIXME
-  if Bonfire.Common.Extend.module_enabled?(Bonfire.Common.Repo.Delete) do
-    def delete(%{context_id: id}, info) do
+  def delete(%{context_id: id}, info) do
+    if objects = Bonfire.Common.Extend.maybe_module(Bonfire.Social.Objects) do
       with {:ok, user} <- GraphQL.current_user_or_not_logged_in(info),
-           {:ok, deleted} <- Bonfire.Common.Repo.Delete.soft_delete(id, user) do
+           {:ok, deleted} <- objects.delete(id, current_user: user) do
         {:ok, deleted}
       else
-        e ->
-          # IO.inspect(cannot_delete: e)
+        _e ->
           GraphQL.not_permitted("to delete this")
       end
-    end
-  else
-    def delete(_, _) do
+    else
       {:error, "Generic deletion is not supported."}
     end
   end

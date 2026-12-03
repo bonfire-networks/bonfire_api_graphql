@@ -1,6 +1,7 @@
 defmodule Bonfire.API.GraphQL.Pagination do
   import Bonfire.Common.Config, only: [repo: 0]
   import Untangle
+  require Logger
 
   def pagination_args_filter(args) do
     keyword_args = Keyword.new(args)
@@ -45,7 +46,7 @@ defmodule Bonfire.API.GraphQL.Pagination do
     # simple limit + offset
     Absinthe.Relay.Connection.from_query(
       query,
-      opts[:repo_fun] || (&Repo.all/1),
+      opts[:repo_fun] || (&repo().all/1),
       relay_args(args)
     )
   end
@@ -101,7 +102,7 @@ defmodule Bonfire.API.GraphQL.Pagination do
     # opts
     # |> IO.inspect(label: "opts")
 
-    cursor_for_record_fun = opts[:cursor_for_record_fun] || (&Enums.id/1)
+    cursor_for_record_fun = opts[:cursor_for_record_fun] || (&Bonfire.Common.Enums.id/1)
 
     item =
       if item_fun = opts[:item_prepare_fun] do

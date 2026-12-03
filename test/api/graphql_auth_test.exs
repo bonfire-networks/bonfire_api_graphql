@@ -84,6 +84,34 @@ defmodule Bonfire.API.GraphQL.AuthTest do
       refute Enum.any?(errors(resp), &String.contains?(&1, "log in"))
       assert get_in(data(resp, "me"), ["user", "id"]) == user.id
     end
+
+    test "delete mutation removes the signed-in user's own post", %{conn: conn} do
+      account = Bonfire.Me.Fake.fake_account!()
+      user = Bonfire.Me.Fake.fake_user!(account)
+
+      {:ok, post} =
+        Bonfire.Posts.publish(
+          current_user: user,
+          post_attrs: %{post_content: %{html_body: "<p>to be deleted</p>"}},
+          boundary: "public"
+        )
+
+      assert {:ok, _} = Bonfire.Posts.read(post.id, skip_boundary_check: true),
+             "control: the post exists before the mutation"
+
+      authed_conn =
+        conn
+        |> Plug.Test.init_test_session(%{})
+        |> Plug.Conn.put_session(:current_account_id, account.id)
+        |> Plug.Conn.put_session(:current_user_id, user.id)
+
+      resp = graphql(authed_conn, ~s|mutation { delete(contextId: "#{post.id}") { __typename } }|)
+
+      assert errors(resp) == [], resp.resp_body
+
+      assert {:error, _} = Bonfire.Posts.read(post.id, skip_boundary_check: true),
+             "the post is gone after the mutation"
+    end
   end
 
   describe "Phoenix.Token bearer auth" do
