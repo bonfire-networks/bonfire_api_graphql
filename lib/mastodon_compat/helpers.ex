@@ -87,7 +87,10 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         Bonfire.API.GraphQL.Schema,
         [
           variables: variables,
-          context: Bonfire.API.GraphQL.Schema.context(%{current_user: current_user}),
+          context:
+            Bonfire.Common.Utils.maybe_apply(Bonfire.API.GraphQL.Schema, :context, [
+              %{current_user: current_user}
+            ]),
           pipeline_modifier: pipeline_modifier
         ] ++ opts
       )
@@ -297,9 +300,8 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
       |> String.trim()
       |> String.trim_leading("#")
       |> then(fn tag ->
-        if Code.ensure_loaded?(Bonfire.Tag.Hashtag) and
-             function_exported?(Bonfire.Tag.Hashtag, :normalize_name, 1) do
-          Bonfire.Tag.Hashtag.normalize_name(tag)
+        if hashtag_module = Bonfire.Common.Extend.maybe_module(Bonfire.Tag.Hashtag) do
+          hashtag_module.normalize_name(tag)
         else
           String.downcase(tag)
         end
@@ -312,7 +314,9 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     The user's default boundary preset as a Mastodon visibility, for `/api/v1/preferences`, `source.privacy` and a ScheduledStatus: apps post with what these say, so it is never wider than the preset (B49 decision 5, review R1). Mastodon has no `local`, and its `unlisted` and `private` reach remote people, so `local`, `mentions`, `private` and a custom preset are all `direct`.
     """
     def default_visibility(current_user) do
-      case Bonfire.Boundaries.Presets.default_boundaries(current_user: current_user) do
+      case Bonfire.Common.Utils.maybe_apply(Bonfire.Boundaries.Presets, :default_boundaries, [
+             [current_user: current_user]
+           ]) do
         [{preset, _name} | _] -> preset_visibility(to_string(preset))
         _ -> "public"
       end

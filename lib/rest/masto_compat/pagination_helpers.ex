@@ -314,7 +314,11 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
       max_limit = Keyword.get(opts, :max_limit, 40)
 
       # Get valid feed filter keys (atom and string versions)
-      valid_filter_keys = Bonfire.Social.API.GraphQL.feed_filter_keys()
+      valid_filter_keys =
+        Bonfire.Common.Utils.maybe_apply(Bonfire.Social.API.GraphQL, :feed_filter_keys, [],
+          fallback_return: []
+        )
+
       # valid_filter_keys ++ 
       valid_filter_keys =
         Enum.map(valid_filter_keys, &to_string/1)

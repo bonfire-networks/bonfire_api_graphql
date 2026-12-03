@@ -12,13 +12,18 @@ defmodule Bonfire.API.GraphQL.Auth do
   @doc "Issues a bearer token for `{account_id, username}`. It carries when it was issued, so revoking the account's other sessions (password or email change, reset) ends it."
   def token_new({account_id, username}),
     do:
-      Bonfire.Me.Auth.BearerToken.sign({account_id, username, System.system_time(:millisecond)},
-        salt: @token_salt
+      Utils.maybe_apply(
+        Bonfire.Me.Auth.BearerToken,
+        :sign,
+        [{account_id, username, System.system_time(:millisecond)}, [salt: @token_salt]],
+        fallback_return: {:error, :not_found}
       )
 
   @doc "Verifies a bearer token, returning `{:ok, {account_id, username}}`, or an error if it is invalid or was issued before the account's sessions were revoked. Costs one account lookup."
   def token_verify(token) do
-    case Bonfire.Me.Auth.BearerToken.verify(token, salt: @token_salt) do
+    case Utils.maybe_apply(Bonfire.Me.Auth.BearerToken, :verify, [token, [salt: @token_salt]],
+           fallback_return: {:error, :not_found}
+         ) do
       {:ok, {account_id, username, issued_at}} ->
         verify_not_revoked(account_id, username, issued_at)
 

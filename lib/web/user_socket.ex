@@ -4,14 +4,14 @@ defmodule Bonfire.API.GraphQL.UserSocket do
   use Absinthe.Phoenix.Socket,
     schema: Bonfire.API.GraphQL.Schema
 
-  # Deprecated in Phoenix v1.4
-  transport(:websocket, Phoenix.Transports.WebSocket)
+  # Deprecated in Phoenix v1.4 and has no effect, transports are set in the endpoint
+  # transport(:websocket, Phoenix.Transports.WebSocket)
 
   alias Bonfire.API.GraphQL.Auth
 
   def connect(params, socket, connect_info \\ %{}) do
     socket =
-      Absinthe.Phoenix.Socket.put_opts(socket,
+      Absinthe.Phoenix.Socket.put_options(socket,
         context: build_context(params, connect_info)
       )
 

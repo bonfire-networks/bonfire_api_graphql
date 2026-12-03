@@ -4,26 +4,29 @@ defmodule Bonfire.API.GraphQL.Test.GraphQLFields do
   # import Bonfire.Common.Extend
   # import Grumble
   # private, so a test support module importing both this and `Grumble` (eg. `quantify_faking.ex`) doesn't get each of these twice
-  defp arg(name, value), do: Grumble.arg(name, value)
-  defp field(name, set \\ []), do: Grumble.field(name, set)
-  defp fragment_spread(name), do: Grumble.fragment_spread(name)
-  defp mutation(set \\ []), do: Grumble.mutation(set)
-  defp object_spread(name, set \\ []), do: Grumble.object_spread(name, set)
-  defp param(name, type), do: Grumble.param(name, type)
-  defp query(set \\ []), do: Grumble.query(set)
-  defp subscription(set \\ []), do: Grumble.subscription(set)
-  defp list_type(name, set \\ []), do: Grumble.list_type(name, set)
-  defp type(name, set \\ []), do: Grumble.type(name, set)
-  defp type!(name, set \\ []), do: Grumble.type!(name, set)
-  defp var(name), do: Grumble.var(name)
+  defp arg(name, value), do: grumble(:arg, [name, value])
+  defp field(name, set \\ []), do: grumble(:field, [name, set])
+  defp fragment_spread(name), do: grumble(:fragment_spread, [name])
+  defp mutation(set \\ []), do: grumble(:mutation, [set])
+  defp object_spread(name, set \\ []), do: grumble(:object_spread, [name, set])
+  defp param(name, type), do: grumble(:param, [name, type])
+  defp query(set \\ []), do: grumble(:query, [set])
+  defp subscription(set \\ []), do: grumble(:subscription, [set])
+  defp list_type(name, set \\ []), do: grumble(:list_type, [name, set])
+  defp type(name, set \\ []), do: grumble(:type, [name, set])
+  defp type!(name, set \\ []), do: grumble(:type!, [name, set])
+  defp var(name), do: grumble(:var, [name])
+
+  # `grumble` is only a dev/test dependency, so it is called through `maybe_apply` instead of a remote call the compiler checks
+  defp grumble(fun, args), do: Bonfire.Common.Utils.maybe_apply(Grumble, fun, args)
 
   def page_info_fields do
     ~w(start_cursor end_cursor has_previous_page has_next_page __typename)a
   end
 
   def page_fields(edge_fields) do
-    page_info = Grumble.field(:page_info, fields: page_info_fields())
-    edges = Grumble.field(:edges, fields: edge_fields)
+    page_info = field(:page_info, fields: page_info_fields())
+    edges = field(:edges, fields: edge_fields)
     [:total_count, page_info, edges]
   end
 

@@ -15,7 +15,11 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
         current_user ->
           timelines = requested_timelines(params)
-          RestAdapter.json(conn, Markers.get(current_user, timelines))
+
+          RestAdapter.json(
+            conn,
+            maybe_apply(Markers, :get, [current_user, timelines], fallback_return: %{})
+          )
       end
     end
 
@@ -26,12 +30,15 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
           RestAdapter.error_fn({:error, :unauthorized}, conn)
 
         current_user ->
+          markers = maybe_module(Markers)
+          timelines = if markers, do: markers.valid_timelines(), else: []
+
           result =
-            Markers.valid_timelines()
+            timelines
             |> Enum.reduce(%{}, fn timeline, acc ->
               case params[timeline] do
                 %{"last_read_id" => id} when is_binary(id) and id != "" ->
-                  case Markers.save(conn.assigns, timeline, id) do
+                  case markers.save(conn.assigns, timeline, id) do
                     {:ok, marker} -> Map.put(acc, timeline, marker)
                     _ -> acc
                   end
@@ -54,11 +61,14 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     end
 
     defp marker_params_present?(params) do
-      Enum.any?(Markers.valid_timelines(), &match?(%{"last_read_id" => _}, params[&1]))
+      Enum.any?(
+        maybe_apply(Markers, :valid_timelines, [], fallback_return: []),
+        &match?(%{"last_read_id" => _}, params[&1])
+      )
     end
 
     defp requested_timelines(params) do
-      valid = Markers.valid_timelines()
+      valid = maybe_apply(Markers, :valid_timelines, [], fallback_return: [])
 
       case params["timeline[]"] || params["timeline"] do
         nil ->

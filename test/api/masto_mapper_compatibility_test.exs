@@ -209,5 +209,47 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         metadata: %{"duration" => duration}
       }
     end
+
+    describe "visibility read from the object's boundaries" do
+      test "a public post is public" do
+        user = Bonfire.Me.Fake.fake_user!()
+
+        post =
+          Bonfire.Posts.Fake.fake_post!(user, "public", %{
+            post_content: %{html_body: "a public post"}
+          })
+
+        status =
+          Bonfire.API.MastoCompat.Mappers.Status.build_regular_status(%{object_id: post.id}, [])
+
+        assert status["visibility"] == "public"
+      end
+
+      test "an id the boundaries can't be read for fails closed, not public" do
+        status =
+          Bonfire.API.MastoCompat.Mappers.Status.build_regular_status(
+            %{object_id: "not-an-id"},
+            []
+          )
+
+        assert status["visibility"] == "direct"
+      end
+
+      test "a public post fails closed when boundaries are disabled" do
+        user = Bonfire.Me.Fake.fake_user!()
+
+        post =
+          Bonfire.Posts.Fake.fake_post!(user, "public", %{
+            post_content: %{html_body: "a public post"}
+          })
+
+        Process.put([:bonfire_boundaries, Bonfire.Boundaries.Controlleds, :modularity], :disabled)
+
+        status =
+          Bonfire.API.MastoCompat.Mappers.Status.build_regular_status(%{object_id: post.id}, [])
+
+        assert status["visibility"] == "direct"
+      end
+    end
   end
 end

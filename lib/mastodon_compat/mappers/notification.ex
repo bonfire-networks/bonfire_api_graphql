@@ -155,9 +155,8 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     Needs what `Bonfire.Social.Activities.experienced_as/2` reads: the verb, the object with its `post_content`, the tags (to know whether the reader was named), and an ask's edge.
     """
     def type_for(activity, reader) do
-      activity
-      |> Bonfire.Social.Activities.experienced_as(reader)
-      |> Bonfire.Social.Notifications.masto_type_for()
+      maybe_apply(Bonfire.Social.Activities, :experienced_as, [activity, reader])
+      |> then(&maybe_apply(Bonfire.Social.Notifications, :masto_type_for, [&1]))
       |> Schemas.Notification.type_name()
     end
 

@@ -48,7 +48,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
     defp categorize_media_type(mime) when is_binary(mime) do
       cond do
-        Bonfire.Files.Media.embed_type?(mime) -> "unknown"
+        maybe_apply(Bonfire.Files.Media, :embed_type?, [mime]) -> "unknown"
         String.starts_with?(mime, "image/") -> "image"
         String.starts_with?(mime, "video/") -> "video"
         String.starts_with?(mime, "audio/") -> "audio"
@@ -73,7 +73,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     defp build_url_from_file(media) do
       case get_field(media, :file) do
         %{file_name: name} when is_binary(name) ->
-          Bonfire.Files.remote_url(media)
+          maybe_apply(Bonfire.Files, :remote_url, [media])
 
         _ ->
           nil

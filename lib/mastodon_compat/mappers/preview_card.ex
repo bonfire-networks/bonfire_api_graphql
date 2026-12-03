@@ -48,8 +48,8 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
       type = Helpers.get_field(media, :media_type)
       metadata = Helpers.get_field(media, :metadata) || %{}
 
-      Bonfire.Files.link_preview_type?(type) or
-        Media.embed_type?(type) or
+      maybe_apply(Bonfire.Files, :link_preview_type?, [type], fallback_return: false) or
+        maybe_apply(Media, :embed_type?, [type], fallback_return: false) or
         metadata["content_type"] in ["text/html", "application/xhtml+xml"]
     end
 
@@ -76,8 +76,8 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
       %{
         "url" => path,
-        "title" => Media.media_label_and_alt(media) || "",
-        "description" => Media.description(media) || "",
+        "title" => maybe_apply(Media, :media_label_and_alt, [media]) || "",
+        "description" => maybe_apply(Media, :description, [media]) || "",
         "type" => card_type(metadata),
         "author_name" => extract_author_name(metadata),
         "author_url" => extract_author_url(metadata),
@@ -143,7 +143,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     end
 
     defp extract_preview_image(media) do
-      Media.preview_image_url(media)
+      maybe_apply(Media, :preview_image_url, [media])
     end
 
     defp build_history(media) do

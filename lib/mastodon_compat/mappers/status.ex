@@ -223,9 +223,11 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
       # the object's own creator before its activity's subject: a notification completes the post with the like or boost that notified, whose subject is the one who liked it. `find_creator/3` also stands in the current user where the preloads left them out
       creator =
         get_field(post, :creator) ||
-          Bonfire.Social.Activities.find_creator(activity, post,
-            current_user: Keyword.get(opts, :current_user)
-          ) ||
+          maybe_apply(Bonfire.Social.Activities, :find_creator, [
+            activity,
+            post,
+            [current_user: Keyword.get(opts, :current_user)]
+          ]) ||
           get_field(activity, :creator) ||
           get_field(activity, :subject)
 
@@ -274,7 +276,9 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     end
 
     defp is_boost_activity?(context) do
-      boost_verb_id = Bonfire.Boundaries.Verbs.get_id!(:boost)
+      boost_verb_id =
+        maybe_apply(Bonfire.Boundaries.Verbs, :get_id!, [:boost], fallback_return: false)
+
       # On the direct/Ecto path compare by verb_id; the "Announce" names cover the
       # GraphQL/ActivityPub shapes where only the verb name is available.
       context[:verb_id] == boost_verb_id or
@@ -469,23 +473,22 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
         true ->
           # an events context without the node's `visibility` (`APActivityEventsMastoAdapter`)
-          acl_ids_to_visibility(
-            Bonfire.Boundaries.Controlleds.list_preset_acl_ids_on_object(object_id),
-            object_id
-          )
+          object_id_visibility(maybe_module(Bonfire.Boundaries.Controlleds), uid(object_id))
       end
     end
 
-    defp acl_ids_to_visibility(acl_ids, object_id) when is_struct(acl_ids, MapSet) do
+    # fail closed: without boundaries, or with an id we can't read the boundaries of, never claim it's public
+    defp object_id_visibility(nil, _object_id), do: "direct"
+    defp object_id_visibility(_controlleds, nil), do: "direct"
+
+    defp object_id_visibility(controlleds, object_id) do
+      acl_ids = controlleds.list_preset_acl_ids_on_object(object_id)
       # the followers grant only matters without preset ACLs
       has_followers =
-        MapSet.size(acl_ids) == 0 and
-          Bonfire.Boundaries.Controlleds.object_has_followers_grant?(object_id)
+        MapSet.size(acl_ids) == 0 and controlleds.object_has_followers_grant?(object_id)
 
-      Bonfire.Boundaries.Controlleds.visibility_for(acl_ids, has_followers)
+      controlleds.visibility_for(acl_ids, has_followers)
     end
-
-    defp acl_ids_to_visibility(_, _), do: "public"
 
     defp extract_content(context) do
       post_content =
