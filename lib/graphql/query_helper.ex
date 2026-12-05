@@ -195,10 +195,17 @@ defmodule Bonfire.API.GraphQL.QueryHelper do
   def camelize(type), do: Absinthe.Utils.camelize(to_string(type), lower: true)
 
   def maybe_debug_api(
+        query,
+        object,
+        debug,
+        msg \\ "The below GraphQL query had some errors in the response"
+      )
+
+  def maybe_debug_api(
         q,
         %{errors: errors} = obj,
         _,
-        msg \\ "The below GraphQL query had some errors in the response"
+        msg
       ) do
     warn(errors, msg)
     maybe_debug_api(q, Map.get(obj, :data), true)

@@ -96,7 +96,10 @@ defmodule Bonfire.API.GraphQL.Test.GraphQLAssertions do
   end
 
   def assert_eq(val1) do
-    fn val2 -> assert(val1 == val2) && val2 end
+    fn val2 ->
+      assert val1 == val2
+      val2
+    end
   end
 
   def assert_field(object, key, test)
@@ -118,7 +121,9 @@ defmodule Bonfire.API.GraphQL.Test.GraphQLAssertions do
     end
   end
 
-  def assert_object(struct = %{__struct__: _}, name, required, optional \\ []) do
+  def assert_object(object, name, required, optional \\ [])
+
+  def assert_object(struct = %{__struct__: _}, name, required, optional) do
     assert_object(Map.from_struct(struct), name, required, optional)
   end
 

@@ -58,17 +58,18 @@ defmodule Bonfire.API.GraphQL.Pagination do
   defp relay_args(args) when is_list(args), do: Map.new(args)
   defp relay_args(_), do: %{}
 
-  defp build_cursors(items, opts \\ [])
-  defp build_cursors([], _), do: {[], nil, nil}
+  # TODO: unused, connection_paginate calls build_edges directly
+  # defp build_cursors(items, opts \\ [])
+  # defp build_cursors([], _), do: {[], nil, nil}
+  #
+  # defp build_cursors(items, opts) do
+  #   edges = build_edges(items, opts)
+  #   first = edges |> List.first() |> get_in([:cursor])
+  #   last = edges |> List.last() |> get_in([:cursor])
+  #   {edges, first, last}
+  # end
 
-  defp build_cursors(items, opts) do
-    edges = build_edges(items, opts)
-    first = edges |> List.first() |> get_in([:cursor])
-    last = edges |> List.last() |> get_in([:cursor])
-    {edges, first, last}
-  end
-
-  defp build_edges(items, opts \\ [])
+  # defp build_edges(items, opts)
   defp build_edges([], _), do: []
 
   defp build_edges([item | items], opts) do

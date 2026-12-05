@@ -5,13 +5,15 @@ defmodule Bonfire.API.GraphQL.Test.GraphQLFields do
   # import Grumble
   # private, so a test support module importing both this and `Grumble` (eg. `quantify_faking.ex`) doesn't get each of these twice
   defp arg(name, value), do: grumble(:arg, [name, value])
-  defp field(name, set \\ []), do: grumble(:field, [name, set])
-  defp fragment_spread(name), do: grumble(:fragment_spread, [name])
-  defp mutation(set \\ []), do: grumble(:mutation, [set])
-  defp object_spread(name, set \\ []), do: grumble(:object_spread, [name, set])
+  defp field(name, set), do: grumble(:field, [name, set])
+  # TODO: unused, a wrapper for Grumble.fragment_spread/1 that no test calls yet
+  # defp fragment_spread(name), do: grumble(:fragment_spread, [name])
+  defp mutation(set), do: grumble(:mutation, [set])
+  defp object_spread(name, set), do: grumble(:object_spread, [name, set])
   defp param(name, type), do: grumble(:param, [name, type])
-  defp query(set \\ []), do: grumble(:query, [set])
-  defp subscription(set \\ []), do: grumble(:subscription, [set])
+  defp query(set), do: grumble(:query, [set])
+  # TODO: unused, a wrapper for Grumble.subscription/1 that no test calls yet
+  # defp subscription(set \\ []), do: grumble(:subscription, [set])
   defp list_type(name, set \\ []), do: grumble(:list_type, [name, set])
   defp type(name, set \\ []), do: grumble(:type, [name, set])
   defp type!(name, set \\ []), do: grumble(:type!, [name, set])

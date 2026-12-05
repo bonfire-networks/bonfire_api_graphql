@@ -59,9 +59,11 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         iex> from_activity(activity, current_user: user)
         %{"id" => "123", "content" => "Hello", ...}
     """
+    def from_activity(activity, opts \\ [])
+
     def from_activity(%{node: activity}, opts), do: from_activity(activity, opts)
 
-    def from_activity(activity, opts \\ []) do
+    def from_activity(activity, opts) do
       # Check if this is an event activity
       # if is_event_activity?(activity) do
       #   Bonfire.Social.Events.API.GraphQLMasto.EventsAdapter.build_event_status(activity, opts)

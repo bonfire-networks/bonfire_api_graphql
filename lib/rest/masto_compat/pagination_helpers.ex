@@ -478,7 +478,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     # With descending sort:
     # - "after" + "first" = older posts (max_id)
     # - "before" + "last" = newer posts (min_id/since_id)
-    defp extract_limit_with_direction(params, cursors, opts \\ []) do
+    defp extract_limit_with_direction(params, cursors, opts) do
       default = Keyword.get(opts, :default, 20)
       max = Keyword.get(opts, :max, 40)
 
