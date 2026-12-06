@@ -129,6 +129,29 @@ defmodule Bonfire.API.GraphQL.AuthTest do
       assert get_in(data(resp, "me"), ["user", "id"]) == user.id
     end
 
+    test "delete mutation with a token removes the token's user's own post", %{conn: conn} do
+      account = Bonfire.Me.Fake.fake_account!()
+      user = Bonfire.Me.Fake.fake_user!(account)
+      token = Bonfire.API.GraphQL.Auth.token_new({account.id, user.character.username})
+
+      {:ok, post} =
+        Bonfire.Posts.publish(
+          current_user: user,
+          post_attrs: %{post_content: %{html_body: "<p>to be deleted</p>"}},
+          boundary: "public"
+        )
+
+      resp =
+        conn
+        |> put_req_header("authorization", "Bearer #{token}")
+        |> graphql(~s|mutation { delete(contextId: "#{post.id}") { __typename } }|)
+
+      assert errors(resp) == [], resp.resp_body
+
+      assert {:error, _} = Bonfire.Posts.read(post.id, skip_boundary_check: true),
+             "the post is gone after the mutation"
+    end
+
     test "a token stops working once the account's other sessions are revoked", %{conn: conn} do
       account = Bonfire.Me.Fake.fake_account!()
       user = Bonfire.Me.Fake.fake_user!(account)

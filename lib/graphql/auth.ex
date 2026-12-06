@@ -242,7 +242,10 @@ defmodule Bonfire.API.GraphQL.Auth do
   def user_by({account, username}) do
     user_by(username, account)
     # `character: [:peered]` too, as boundary queries ask whether the user is local (on 25 October a post created through the API over HTTP failed to resolve its `activity`, as the token's user lacked it)
-    |> repo().maybe_preload(accounted: :account, character: [:peered])
+    # TODO: reuse bonfire_me's current-user preloads (`Bonfire.Me.Users.Queries.user_proloads(:current)`) instead of a separate list here
+    |> repo().maybe_preload([:settings, accounted: [account: :settings], character: [:peered]],
+      prune: true
+    )
     |> debug("attempted to load account from user")
   end
 

@@ -88,7 +88,15 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         statuses_count = count_from(user, :statuses_count)
         followers_count = count_from(user, :followers_count)
         following_count = count_from(user, :following_count)
-        indexable = Bonfire.Common.Extend.module_enabled?(Bonfire.Search.Indexer, user)
+        # a group is a Category in the GraphQL output
+        group? = get_field(user, [:__typename]) == "Category"
+
+        # read from the GraphQL selection (the author arrives as a map, with no settings to read); when not selected, a group is indexable and a user is never reported as such
+        indexable =
+          case Map.get(user, :indexable) do
+            nil -> group?
+            value -> value
+          end
 
         # true when not selected (groups)
         discoverable = Map.get(user, :discoverable) != false
@@ -113,7 +121,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
           "discoverable" => discoverable,
           "locked" => false,
           "bot" => false,
-          "group" => false,
+          "group" => group?,
           "noindex" => not indexable,
           "suspended" => false,
           "limited" => false,

@@ -36,8 +36,10 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
     @user_profile """
       id
+      __typename
       created_at: date_created
       discoverable
+      indexable
       profile {
         avatar: icon
         avatar_static: icon
@@ -73,8 +75,8 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     # MUST cover every actor type in the :any_character union — User AND Category (groups) — or
     # group-authored activities resolve to an untyped actor and get dropped on validation.
     @actor_fields """
-    ... on User { id discoverable character { username url: canonicalUri } profile { name summary avatar: icon header: image } }
-    ... on Category { id character { username url: canonicalUri } profile { name summary avatar: icon header: image } }
+    ... on User { id __typename discoverable indexable character { username url: canonicalUri } profile { name summary avatar: icon header: image } }
+    ... on Category { id __typename character { username url: canonicalUri } profile { name summary avatar: icon header: image } }
     """
 
     @doc "Actor (subject/creator) fields for `Absinthe.run` masto queries — covers User + Category."

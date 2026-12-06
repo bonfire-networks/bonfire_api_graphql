@@ -63,12 +63,13 @@ defmodule Bonfire.API.GraphQL.Test.GraphQLAssertions do
     dt
   end
 
-  def assert_created_at(%{id: id}, %{created_at: created}) do
-    scope assert: :created_at do
-      assert {:ok, ts} = ULID.timestamp(id)
-      assert_datetime(ts, created)
-    end
-  end
+  # TODO: no callers, and it can't work: `assert_datetime/2` only takes a `%DateTime{}`, not what `ULID.timestamp/1` returns; before re-enabling, convert the timestamp to a `DateTime`
+  # def assert_created_at(%{id: id}, %{created_at: created}) do
+  #   scope assert: :created_at do
+  #     assert {:ok, ts} = ULID.timestamp(id)
+  #     assert_datetime(ts, created)
+  #   end
+  # end
 
   def assert_updated_at(%{updated_at: left}, %{updated_at: right}) do
     scope assert: :created_at do

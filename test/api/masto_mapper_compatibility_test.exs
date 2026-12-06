@@ -72,6 +72,27 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         )
       end
 
+      test "indexable is the selected value; unselected, a user is not indexable and a group is" do
+        user = Bonfire.Me.Fake.fake_user!()
+
+        assert Account.from_user(graphql_account(user, %{__typename: "User", indexable: true}))[
+                 "indexable"
+               ] == true
+
+        assert Account.from_user(graphql_account(user, %{__typename: "User", indexable: false}))[
+                 "indexable"
+               ] == false
+
+        unselected = Account.from_user(graphql_account(user, %{__typename: "User"}))
+        assert unselected["indexable"] == false
+        assert unselected["noindex"] == true
+
+        group = Account.from_user(graphql_account(user, %{__typename: "Category"}))
+        assert group["indexable"] == true
+        assert group["group"] == true
+        assert unselected["group"] == false
+      end
+
       test "counts come from the input, and nothing is queried" do
         user = Bonfire.Me.Fake.fake_user!()
 

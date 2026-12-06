@@ -39,9 +39,6 @@ defmodule Bonfire.API.MastoApiCase do
     """
 
     import Plug.Conn
-    import Phoenix.ConnTest
-
-    @endpoint Application.compile_env!(:bonfire, :endpoint_module)
 
     @doc """
     Build a connection configured for Mastodon API requests.

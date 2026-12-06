@@ -79,9 +79,11 @@ defmodule Bonfire.API.GraphQL.Phase.ExecutionResolution do
 
     if Bonfire.Common.Errors.maybe_sentry_dsn(),
       do:
-        Sentry.capture_exception(
-          exception,
-          stacktrace: stacktrace
+        Bonfire.Common.Utils.maybe_apply(
+          Sentry,
+          :capture_exception,
+          [exception, [stacktrace: stacktrace]],
+          fallback_return: nil
         )
   end
 end
