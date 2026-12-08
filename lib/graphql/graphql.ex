@@ -7,6 +7,13 @@ defmodule Bonfire.API.GraphQL do
   alias Bonfire.Common.Enums
   import Bonfire.Common.Repo.Utils, only: [match_admin: 0]
 
+  @doc "The nodes of a Relay connection result (a map with `:edges`, as returned by a client query), or an empty list for nil or anything else."
+  def connection_nodes(%{edges: edges}) when is_list(edges) do
+    for %{node: node} <- edges, do: node
+  end
+
+  def connection_nodes(_), do: []
+
   def reverse_path(info) do
     Enum.reverse(Resolution.path(info))
   end

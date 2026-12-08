@@ -1,5 +1,8 @@
 defmodule Bonfire.API.GraphQL.Pagination do
   import Bonfire.Common.Config, only: [repo: 0]
+  require Ecto.Query
+  # `Config.get` is a macro
+  require Bonfire.Common.Config
   require Logger
 
   def pagination_args_filter(args) do
@@ -46,17 +49,85 @@ defmodule Bonfire.API.GraphQL.Pagination do
     Absinthe.Relay.Connection.from_query(
       query,
       opts[:repo_fun] || (&repo().all/1),
-      relay_args(args)
+      relay_args(args),
+      relay_opts()
     )
   end
 
   def connection_paginate(list, args, _opts) when is_list(list) do
-    Absinthe.Relay.Connection.from_list(list, relay_args(args))
+    Absinthe.Relay.Connection.from_list(list, relay_args(args), relay_opts())
   end
 
-  defp relay_args(args) when is_map(args), do: args
-  defp relay_args(args) when is_list(args), do: Map.new(args)
-  defp relay_args(_), do: %{}
+  @doc """
+  Resolves a Relay connection from an Ecto query: orders it by the id of its root schema, pages it (one query per page, cursors are offsets), and adds `pageInfo.totalCount` when the client selected it.
+
+  `query` should already carry the user's boundaries, so only what the user may see is listed and counted.
+  """
+  def connection_paginate_with_count(%Ecto.Query{} = query, args, info, opts \\ []) do
+    query = Ecto.Query.order_by(query, [root], asc: root.id)
+
+    with {:ok, connection} <- connection_paginate(query, args, opts) do
+      {:ok, maybe_add_total_count(connection, query, info)}
+    end
+  end
+
+  @doc """
+  Adds `total_count` to the `page_info` of a connection, but only when the client selected `pageInfo.totalCount`.
+
+  `query` should be the same boundaried query that was paged, so only what the user may see is counted. Costs one `COUNT` query (ordering dropped), run only when `totalCount` was requested.
+  """
+  def maybe_add_total_count(%{page_info: page_info} = connection, %Ecto.Query{} = query, info) do
+    if total_count_requested?(info) do
+      total =
+        query
+        |> Ecto.Query.exclude(:order_by)
+        |> repo().aggregate(:count)
+
+      %{connection | page_info: Map.put(page_info, :total_count, total)}
+    else
+      connection
+    end
+  end
+
+  defp total_count_requested?(info) do
+    info
+    |> Absinthe.Resolution.project()
+    |> Enum.any?(fn
+      %{name: "pageInfo", selections: selections} ->
+        # the projector also follows fragments inside `pageInfo`
+        {fields, _cache} =
+          Absinthe.Resolution.Projector.project(
+            selections,
+            Absinthe.Schema.lookup_type(info.schema, :page_info),
+            info.path,
+            info.fields_cache,
+            info
+          )
+
+        Enum.any?(fields, &(&1.name == "totalCount"))
+
+      _ ->
+        false
+    end)
+  end
+
+  # Relay refuses a request with neither `first` nor `last`: use the configured default page size instead
+  defp relay_args(args) do
+    args = to_args_map(args)
+
+    if Map.has_key?(args, :first) or Map.has_key?(args, :last) do
+      args
+    else
+      Map.put(args, :first, Bonfire.Common.Config.get(:default_pagination_limit, 20))
+    end
+  end
+
+  defp to_args_map(args) when is_map(args), do: args
+  defp to_args_map(args) when is_list(args), do: Map.new(args)
+  defp to_args_map(_), do: %{}
+
+  # a `first` or `last` above the hard maximum is capped to it
+  defp relay_opts, do: [max: Bonfire.Common.Config.get(:pagination_hard_max_limit, 500)]
 
   # TODO: unused, connection_paginate calls build_edges directly
   # defp build_cursors(items, opts \\ [])
