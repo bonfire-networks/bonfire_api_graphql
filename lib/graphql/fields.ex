@@ -28,6 +28,23 @@ defmodule Bonfire.API.GraphQL.Fields do
     %Fields{data: data}
   end
 
+  @doc "Creates a new Fields where each key holds the list of all its items, for a parent with many children. `new/2` instead requires one item per key"
+  @spec new_grouped(data :: [term], group_fn :: (term -> term)) :: t
+  def new_grouped(data, group_fn) when is_list(data) and is_function(group_fn, 1) do
+    %Fields{data: Enum.group_by(data, group_fn)}
+  end
+
+  @doc "Merges several Fields into one: the lists under the same key are joined in order"
+  @spec merge([t]) :: t
+  def merge(fields_list) when is_list(fields_list) do
+    data =
+      Enum.reduce(fields_list, %{}, fn %Fields{data: data}, acc ->
+        Map.merge(acc, data, fn _key, left, right -> left ++ right end)
+      end)
+
+    %Fields{data: data}
+  end
+
   @doc """
   Returns the result corresponding to the given key, or the given default (or nil).
   """

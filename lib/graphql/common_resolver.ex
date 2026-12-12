@@ -107,17 +107,18 @@ defmodule Bonfire.API.GraphQL.CommonResolver do
 
   def current_location_edge(_, _, _), do: {:ok, nil}
 
-  def at_location_edge(%{at_location_id: id} = thing, _, _) when not is_nil(id) do
-    thing = Bonfire.Common.Config.repo().preload(thing, :at_location)
-
-    if module = Bonfire.Common.Extend.maybe_module(Bonfire.Geolocate.Geolocations) do
-      {:ok, module.populate_coordinates(Map.get(thing, :at_location, nil))}
-    else
-      {:ok, Map.get(thing, :at_location)}
-    end
-  end
-
-  def at_location_edge(_, _, _), do: {:ok, nil}
+  # TODO: no SDL field uses this while `atLocation` is out of the ValueFlows SDL
+  # def at_location_edge(%{at_location_id: id} = thing, _, _) when not is_nil(id) do
+  #   thing = Bonfire.Common.Config.repo().preload(thing, :at_location)
+  #
+  #   if module = Bonfire.Common.Extend.maybe_module(Bonfire.Geolocate.Geolocations) do
+  #     {:ok, module.populate_coordinates(Map.get(thing, :at_location, nil))}
+  #   else
+  #     {:ok, Map.get(thing, :at_location)}
+  #   end
+  # end
+  #
+  # def at_location_edge(_, _, _), do: {:ok, nil}
 
   def tags_edges(a, b, c) do
     if module = Bonfire.Common.Extend.maybe_module(Bonfire.Tag.GraphQL.TagResolver) do
