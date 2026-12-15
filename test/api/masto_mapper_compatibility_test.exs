@@ -46,7 +46,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     end
 
     describe "pure: an atom-key GraphQL account in, a Mastodon account out, no query" do
-      # the shape `Fragments.account_fields` selects (team-docs/plans/masto-pure-mappers.md, unit 2)
+      # the shape `Fragments.account_fields` selects
       defp graphql_account(user, extra \\ %{}) do
         Map.merge(
           %{
