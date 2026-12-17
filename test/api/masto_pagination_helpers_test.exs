@@ -53,6 +53,29 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
       end
     end
 
+    # a Mastodon ID from another server reached the SQL cast and crashed the query with a 500
+    describe "a cursor that is not a UID" do
+      test "is refused with a 400" do
+        for param <- ["max_id", "min_id", "since_id"] do
+          error =
+            assert_raise Bonfire.Fail, fn ->
+              PaginationHelpers.build_feed_params(%{param => "117801475302162432"}, %{})
+            end
+
+          assert error.status == 400, "#{param} answers 400"
+        end
+      end
+
+      test "a UID or an encoded cursor gives a cursor" do
+        ulid = Needle.UID.generate()
+        {:ok, encoded} = PaginationHelpers.encode_cursor(ulid, %{id: ulid})
+
+        assert PaginationHelpers.build_feed_params(%{"max_id" => ulid}, %{})[:after]
+        assert PaginationHelpers.build_feed_params(%{"max_id" => encoded}, %{})[:after]
+        assert PaginationHelpers.build_feed_params(%{"min_id" => ulid}, %{})[:before]
+      end
+    end
+
     describe "validate_limit/2 caps" do
       test "clamps to the explicit max (Mastodon timeline/status/conversation max is 40)" do
         assert PaginationHelpers.validate_limit(100, max: 40) == 40

@@ -54,6 +54,19 @@ if Application.compile_env(:bonfire_boundaries, :modularity) != :disabled do
       end
     end
 
+    describe "GET /api/v1/lists/:id/accounts" do
+      test "a cursor that is not an id answers 400", %{conn: conn} do
+        %{"id" => list_id} =
+          conn |> post("/api/v1/lists", %{"title" => "Paged"}) |> json_response(200)
+
+        for param <- ["max_id", "min_id", "since_id"] do
+          assert_error_sent 400, fn ->
+            get(conn, "/api/v1/lists/#{list_id}/accounts", %{param => "117801475302162432"})
+          end
+        end
+      end
+    end
+
     describe "GET /api/v1/mutes" do
       test "returns 200 with list", %{conn: conn} do
         response =
@@ -191,13 +204,19 @@ if Application.compile_env(:bonfire_boundaries, :modularity) != :disabled do
         assert relationship["muting"] == false
       end
 
-      # a cursor that is not an id reached the SQL cast (fresh review, finding 3)
-      test "a malformed cursor answers 200", %{conn: conn, user: user} do
+      # a cursor that is not an id reached the SQL cast
+      test "a malformed cursor answers 400", %{conn: conn, user: user} do
         restrict!(user, :silence)
 
-        for params <- [%{"max_id" => "abc"}, %{"min_id" => "abc"}, %{"limit" => "-1"}] do
-          assert is_list(conn |> get("/api/v1/mutes", params) |> json_response(200))
+        for params <- [%{"max_id" => "abc"}, %{"min_id" => "abc"}] do
+          assert_error_sent 400, fn -> get(conn, "/api/v1/mutes", params) end
         end
+      end
+
+      test "a malformed limit answers 200 with the default page", %{conn: conn, user: user} do
+        restrict!(user, :silence)
+
+        assert is_list(conn |> get("/api/v1/mutes", %{"limit" => "-1"}) |> json_response(200))
       end
 
       test "min_id answers the closest newer account", %{conn: conn, user: user} do

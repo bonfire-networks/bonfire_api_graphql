@@ -9,7 +9,9 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     - Link header generation for Mastodon-compatible pagination
     """
 
+    import Untangle
     alias Bonfire.Common.Enums
+    alias Bonfire.Common.Types
 
     @doc """
     Validate and normalize pagination limit.
@@ -83,16 +85,18 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
 
     ## Examples
 
-        iex> maybe_add_cursor([limit: 20], %{"max_id" => "abc"}, "max_id", :after)
-        [after: "abc", limit: 20]
+    The cursor goes through `cursor!/2`, so a value that is not one of ours raises a 400.
 
-        iex> maybe_add_cursor(%{limit: 20}, %{"max_id" => "abc"}, "max_id", :after)
-        %{limit: 20, after: "abc"}
+        iex> maybe_add_cursor([limit: 20], %{"max_id" => "01KQF70CN3DVTXVN6VWWPZ1B1J"}, "max_id", :after)
+        [after: "01KQF70CN3DVTXVN6VWWPZ1B1J", limit: 20]
+
+        iex> maybe_add_cursor(%{limit: 20}, %{"max_id" => "01KQF70CN3DVTXVN6VWWPZ1B1J"}, "max_id", :after)
+        %{limit: 20, after: "01KQF70CN3DVTXVN6VWWPZ1B1J"}
     """
     def maybe_add_cursor(opts, params, param_name, cursor_key) when is_list(opts) do
       case params[param_name] do
         cursor when is_binary(cursor) and cursor != "" ->
-          Keyword.put(opts, cursor_key, cursor)
+          Keyword.put(opts, cursor_key, cursor!(param_name, cursor))
 
         _ ->
           opts
@@ -102,11 +106,38 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
     def maybe_add_cursor(opts, params, param_name, cursor_key) when is_map(opts) do
       case params[param_name] do
         cursor when is_binary(cursor) and cursor != "" ->
-          Map.put(opts, cursor_key, cursor)
+          Map.put(opts, cursor_key, cursor!(param_name, cursor))
 
         _ ->
           opts
       end
+    end
+
+    @doc """
+    Check a cursor that a Mastodon client sent as `max_id`, `min_id` or `since_id`, before it reaches a query.
+
+    Returns the cursor unchanged when it is an ID from this instance (a UID) or a cursor we encoded for a Link header (base64 of an Erlang term, starting with `g3`, URL-encoded or not). Anything else, such as an ID copied from another Mastodon server, is logged as a notice and raises `Bonfire.Fail` `:bad_request`, which the API answers as a JSON 400.
+
+    Limitations: it does not check that a UID belongs to the list being paged, so such a cursor answers a page, maybe an empty one. It checks only the `g3` prefix of an encoded cursor, not that it decodes; the feed path does that in `build_feed_params/3`.
+
+        iex> cursor!("max_id", "01KQF70CN3DVTXVN6VWWPZ1B1J")
+        "01KQF70CN3DVTXVN6VWWPZ1B1J"
+    """
+    def cursor!(param, cursor) when is_binary(cursor) do
+      decoded = URI.decode(cursor)
+
+      if String.match?(decoded, ~r/^g3[A-Za-z0-9_-]+=*$/) or Types.is_uid?(decoded) do
+        cursor
+      else
+        refuse_cursor!(param, cursor)
+      end
+    end
+
+    def cursor!(param, cursor), do: refuse_cursor!(param, cursor)
+
+    defp refuse_cursor!(param, cursor) do
+      notice(cursor, "Refused a #{param} that is not an ID from this instance")
+      raise Bonfire.Fail, {:bad_request, "#{param} is not an ID from this instance"}
     end
 
     @doc """
@@ -379,7 +410,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
       |> Enum.reduce(%{}, fn
         {"max_id", id}, acc when is_binary(id) and id != "" ->
           # max_id: get older posts (items after cursor in descending list)
-          case encode_cursor_for_graphql(id) do
+          case encode_cursor_for_graphql(cursor!("max_id", id)) do
             {:ok, cursor} -> Map.put(acc, "after", cursor)
             {:error, _reason} -> acc
           end
@@ -387,7 +418,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         {"min_id", id}, acc when is_binary(id) and id != "" ->
           # min_id: get newer posts (items before cursor in descending list)
           # min_id takes precedence over since_id
-          case encode_cursor_for_graphql(id) do
+          case encode_cursor_for_graphql(cursor!("min_id", id)) do
             {:ok, cursor} -> Map.put(acc, "before", cursor)
             {:error, _reason} -> acc
           end
@@ -398,7 +429,7 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
           if Map.has_key?(acc, "before") do
             acc
           else
-            case encode_cursor_for_graphql(id) do
+            case encode_cursor_for_graphql(cursor!("since_id", id)) do
               {:ok, cursor} -> Map.put(acc, "before", cursor)
               {:error, _reason} -> acc
             end
@@ -431,8 +462,6 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         encode_plain_id_cursor(id)
       end
     end
-
-    defp encode_cursor_for_graphql(_), do: {:error, :invalid_cursor_format}
 
     # Validate an already-encoded cursor.
     defp validate_encoded_cursor(cursor) do

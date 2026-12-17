@@ -6,6 +6,9 @@ defmodule Bonfire.API.GraphQL.MastoCompatible.Router do
     quote do
       # Define a pipeline for API routes with Oaskit/JSV validation
       pipeline :masto_api do
+        # Mastodon apps send no Accept header, and `:basic_json` then picks `activity+json`, its first format, for which `render_errors` has no view, so errors answered an HTML page; negotiating `json` first gives them the Mastodon `{"error": ...}` body
+        plug :accepts, ["json", "activity+json", "ld+json"]
+
         # plug Oaskit.Plugs.SpecProvider, spec: Bonfire.API.MastoCompatible.Schema
         plug :rate_limit,
           key_prefix: :api,
