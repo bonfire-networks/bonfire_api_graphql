@@ -5,6 +5,8 @@ if Application.compile_env(:bonfire_messages, :modularity) != :disabled do
 
     use Bonfire.API.MastoApiCase, async: false
 
+    import Ecto.Query, only: [from: 2]
+
     @moduletag :masto_api
 
     setup %{conn: conn} do
@@ -20,6 +22,27 @@ if Application.compile_env(:bonfire_messages, :modularity) != :disabled do
       Phoenix.ConnTest.build_conn()
       |> put_req_header("accept", "application/json")
       |> put_req_header("content-type", "application/json")
+    end
+
+    defp send_dm(from, to, body, attrs \\ %{}) do
+      assert {:ok, message} =
+               Bonfire.Messages.send(
+                 from,
+                 Map.merge(%{to_circles: [to.id], post_content: %{html_body: body}}, attrs)
+               )
+
+      message
+    end
+
+    defp list_conversations(conn),
+      do: conn |> get("/api/v1/conversations") |> json_response(200)
+
+    defp inbox_ids(user) do
+      feed_id = Bonfire.Social.Feeds.feed_id(:inbox, user)
+
+      from(fp in Bonfire.Data.Social.FeedPublish, where: fp.feed_id == ^feed_id, select: fp.id)
+      |> Bonfire.Common.Repo.all()
+      |> Enum.sort()
     end
 
     describe "GET /api/v1/conversations" do
@@ -87,6 +110,30 @@ if Application.compile_env(:bonfire_messages, :modularity) != :disabled do
           |> json_response(200)
 
         assert response == %{}
+      end
+
+      test "hides only that conversation, with all its messages, and leaves the others in the inbox",
+           %{conn: conn, user: user} do
+        sender = Bonfire.Me.Fake.fake_user!()
+        other_sender = Bonfire.Me.Fake.fake_user!()
+
+        first = send_dm(sender, user, "hidden conversation")
+        reply = send_dm(sender, user, "hidden conversation, reply", %{reply_to_id: first.id})
+        kept = send_dm(other_sender, user, "kept conversation")
+
+        assert inbox_ids(user) == Enum.sort([first.id, reply.id, kept.id])
+
+        # the id a client has is the one the list gave it, not necessarily the thread's
+        hidden = Enum.find(list_conversations(conn), &(&1["last_status"]["id"] == reply.id))
+        assert hidden
+
+        assert conn |> delete("/api/v1/conversations/#{hidden["id"]}") |> json_response(200) ==
+                 %{}
+
+        listed = Enum.map(list_conversations(conn), & &1["last_status"]["id"])
+
+        assert kept.id in listed
+        assert inbox_ids(user) == [kept.id]
       end
 
       test "requires authentication" do
