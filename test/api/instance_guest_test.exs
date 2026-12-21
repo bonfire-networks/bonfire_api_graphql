@@ -103,6 +103,65 @@ defmodule Bonfire.API.MastoApi.InstanceGuestTest do
     refute silenced in peers
   end
 
+  test "a peer with no instance circle is among the hostnames" do
+    host = "nocircle-#{System.unique_integer([:positive])}.example"
+
+    {1, _} =
+      Bonfire.Common.Config.repo().insert_all(
+        Bonfire.Data.ActivityPub.Peer,
+        [
+          %{
+            id: Needle.UID.generate(Bonfire.Data.ActivityPub.Peer),
+            ap_base_uri: "https://#{host}",
+            display_hostname: host
+          }
+        ]
+      )
+
+    assert host in Bonfire.Federate.ActivityPub.Instances.list_unblocked_hostnames()
+  end
+
+  test "list_unblocked_hostnames sends no host list as query parameters" do
+    suffix = System.unique_integer([:positive])
+
+    for i <- 1..12 do
+      Bonfire.Federate.ActivityPub.Instances.get_or_create(
+        "https://bulk-#{suffix}-#{i}.example/users/someone"
+      )
+    end
+
+    table = :ets.new(:peers_query_params, [:public])
+    test_pid = self()
+    handler_id = "peers-query-params-#{suffix}"
+    repo_event = Bonfire.Common.Config.repo().config()[:telemetry_prefix] ++ [:query]
+
+    :telemetry.attach(
+      handler_id,
+      repo_event,
+      fn _event, _measurements, md, _config ->
+        callers = [self() | Process.get(:"$callers") || []]
+
+        if test_pid in callers do
+          :ets.insert(
+            table,
+            {System.unique_integer(), length(List.flatten(List.wrap(md[:params])))}
+          )
+        end
+      end,
+      nil
+    )
+
+    try do
+      hosts = Bonfire.Federate.ActivityPub.Instances.list_unblocked_hostnames()
+      assert length(hosts) >= 12
+
+      max_params = :ets.tab2list(table) |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+      assert max_params <= 10
+    after
+      :telemetry.detach(handler_id)
+    end
+  end
+
   test "a guest reads /api/v1/custom_emojis", %{conn: conn} do
     response = get_json(conn, "/api/v1/custom_emojis")
 
