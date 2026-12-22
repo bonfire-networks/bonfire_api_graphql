@@ -210,7 +210,7 @@ defmodule Bonfire.API.GraphQL.Test.GraphQLAssertions do
 
     assert_object(err, :assert_not_found,
       code: assert_eq("not_found"),
-      message: assert_eq("Not found"),
+      message: assert_eq("Not Found"),
       path: assert_eq(path),
       locations: assert_list(&assert_location/1, 1)
     )
