@@ -98,7 +98,7 @@ defmodule Bonfire.API.GraphQL.RestAdapter do
           {403, %{"error" => "Forbidden"}}
 
         {:error, :not_found} ->
-          {404, %{"error" => "Not found"}}
+          {404, %{"error" => "Not Found"}}
 
         {:error, :poll_expired} ->
           {422, %{"error" => "Validation failed: Poll has already ended"}}
