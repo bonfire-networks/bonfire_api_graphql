@@ -83,6 +83,33 @@ if Application.compile_env(:bonfire_messages, :modularity) != :disabled do
         refute Enum.any?(outsider_conversations, &(&1["last_status"]["id"] == message.id))
       end
 
+      test "max_id and min_id page by newest message, without repeating a conversation", %{
+        conn: conn,
+        user: user
+      } do
+        threads =
+          for i <- 1..12, do: send_dm(Bonfire.Me.Fake.fake_user!(), user, "thread #{i}")
+
+        first = hd(threads)
+        newest = List.last(threads)
+        other = Bonfire.Me.Fake.fake_user!()
+        _earlier = send_dm(user, other, "earlier reply", %{reply_to_id: first.id})
+        reply = send_dm(user, other, "newest reply", %{reply_to_id: first.id})
+
+        page = fn params ->
+          conn
+          |> get("/api/v1/conversations", params)
+          |> json_response(200)
+          |> Enum.map(& &1["last_status"]["id"])
+        end
+
+        assert page.(%{"limit" => "2"}) == [reply.id, newest.id]
+        assert page.(%{"limit" => "2", "min_id" => newest.id}) == [reply.id]
+
+        assert page.(%{"limit" => "20", "max_id" => newest.id}) ==
+                 threads |> tl() |> Enum.drop(-1) |> Enum.reverse() |> Enum.map(& &1.id)
+      end
+
       test "returns 200 with empty list when no conversations", %{conn: conn} do
         response =
           conn
