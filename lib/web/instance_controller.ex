@@ -55,6 +55,7 @@ defmodule Bonfire.API.MastoCompatible.InstanceController do
   def peers(conn, _params) do
     case Bonfire.API.MastoCompat.Helpers.run_query(@peers_query, conn.assigns[:current_user]) do
       {:ok, %{data: %{peers: peers}}} when is_list(peers) -> json(conn, peers)
+      {:ok, %{errors: errors}} -> Bonfire.API.GraphQL.RestAdapter.error_fn(errors, conn)
       other -> Bonfire.API.GraphQL.RestAdapter.error_fn(other, conn)
     end
   end

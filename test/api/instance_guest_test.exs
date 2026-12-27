@@ -162,6 +162,68 @@ defmodule Bonfire.API.MastoApi.InstanceGuestTest do
     end
   end
 
+  # "Who can see the list of local users?" also gates peers: who reads the list with each value of it, everyone else gets a 404
+  @peers_readers [
+    guests: [:guest, :member, :admin],
+    users: [:member, :admin],
+    admins: [:admin],
+    nobody: [],
+    # not set at all, with open federation
+    unset: [:guest, :member, :admin],
+    unset_in_allowlist_mode: []
+  ]
+
+  for {setting, readers} <- @peers_readers, viewer <- [:guest, :member, :admin] do
+    expected = if viewer in readers, do: "reads the peers", else: "gets a 404 for the peers"
+
+    test "show_to #{setting}: #{viewer} #{expected}", %{conn: conn} do
+      conn = as_viewer(conn, unquote(viewer))
+      set_peers_visibility(unquote(setting))
+
+      host = "peer-#{System.unique_integer([:positive])}.example"
+      Bonfire.Federate.ActivityPub.Instances.get_or_create("https://#{host}/users/someone")
+
+      if unquote(viewer in readers) do
+        assert host in get_json(conn, "/api/v1/instance/peers")
+      else
+        # refusing is an expected answer, so nothing is logged as an error
+        log =
+          ExUnit.CaptureLog.capture_log([level: :error], fn ->
+            assert %{"error" => "Not Found"} =
+                     conn
+                     |> put_req_header("accept", "application/json")
+                     |> get("/api/v1/instance/peers")
+                     |> json_response(404)
+          end)
+
+        refute log =~ "Not Found"
+      end
+    end
+  end
+
+  # for this test process only
+  defp set_peers_visibility(:unset), do: :ok
+
+  defp set_peers_visibility(:unset_in_allowlist_mode),
+    do: Process.put(:federating, :allowlist_only)
+
+  defp set_peers_visibility(value),
+    do: Process.put([:bonfire_ui_me, Bonfire.UI.Me.UsersDirectoryLive, :show_to], value)
+
+  defp as_viewer(conn, :guest), do: conn
+
+  defp as_viewer(conn, viewer) do
+    account = Bonfire.Me.Fake.fake_account!()
+
+    user =
+      case viewer do
+        :member -> Bonfire.Me.Fake.fake_user!(account)
+        :admin -> fake_admin!(account)
+      end
+
+    masto_api_conn(conn, user: user, account: account)
+  end
+
   test "a guest reads /api/v1/custom_emojis", %{conn: conn} do
     response = get_json(conn, "/api/v1/custom_emojis")
 
