@@ -85,7 +85,9 @@ if Application.compile_env(:bonfire_api_graphql, :modularity) != :disabled do
         nil
     """
     def type_atom(name) when is_binary(name) do
-      if name in valid_types(), do: name |> String.replace(".", "_") |> String.to_atom()
+      # a type no code of ours names has no atom, and no notification has it either
+      if name in valid_types(),
+        do: name |> String.replace(".", "_") |> Bonfire.Common.Types.maybe_to_atom!()
     end
 
     def type_atom(_), do: nil
